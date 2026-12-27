@@ -120,7 +120,7 @@ static void check_port_params(struct spa_node *node, enum spa_direction directio
 	struct port_param result;
 	struct spa_hook listener;
 	uint32_t advertised;
-	int32_t size;
+	int64_t size;
 	struct spa_pod *param = (struct spa_pod *)result.storage;
 
 	spa_assert_se(spa_node_add_listener(node, &listener, &events, &result) == 0);
@@ -134,7 +134,7 @@ static void check_port_params(struct spa_node *node, enum spa_direction directio
 			SPA_PARAM_Buffers, 0, 1, NULL) == 0);
 	spa_assert_se(result.id == SPA_PARAM_Buffers);
 	spa_assert_se(spa_pod_parse_object(param, SPA_TYPE_OBJECT_ParamBuffers, NULL,
-			SPA_PARAM_BUFFERS_size, SPA_POD_Int(&size)) >= 0);
+			SPA_PARAM_BUFFERS_size, SPA_POD_Long(&size)) >= 0);
 	spa_assert_se(size == SAMPLE_COUNT * sizeof(uint16_t));
 	spa_assert_se(spa_node_port_enum_params(node, 4, direction, 0,
 			SPA_PARAM_IO, 0, 1, NULL) == 0);

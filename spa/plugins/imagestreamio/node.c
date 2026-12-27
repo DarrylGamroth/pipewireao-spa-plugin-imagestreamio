@@ -259,9 +259,9 @@ static int build_port_param(struct impl *self, uint32_t id, uint32_t index,
 				SPA_POD_CHOICE_RANGE_Int(8, MIN_BUFFERS, MAX_BUFFERS),
 				SPA_PARAM_BUFFERS_blocks, SPA_POD_Int(1),
 				SPA_PARAM_BUFFERS_size,
-				SPA_POD_Int((int32_t)self->format.bytes),
+				SPA_POD_Long((int64_t)self->format.bytes),
 				SPA_PARAM_BUFFERS_stride,
-				SPA_POD_Int((int32_t)self->format.stride),
+				SPA_POD_Long((int64_t)self->format.stride),
 				SPA_PARAM_BUFFERS_dataType,
 				SPA_POD_CHOICE_FLAGS_Int((1u << SPA_DATA_MemPtr) |
 						(1u << SPA_DATA_MemFd)));
@@ -540,8 +540,8 @@ static int process_source(struct impl *self)
 		.data_index = 0,
 		.header_flags = self->initial_pending ? SPA_META_HEADER_FLAG_DISCONT : 0,
 		.offset = 0,
-		.size = (uint32_t)self->format.bytes,
-		.stride = (int32_t)self->format.stride,
+		.size = (uint64_t)self->format.bytes,
+		.stride = (int64_t)self->format.stride,
 		.sequence = sequence,
 		.pts = SPA_TIME_INVALID,
 	};
@@ -560,7 +560,8 @@ static int process_sink(struct impl *self)
 	struct spa_io_buffers *io = self->port.io;
 	struct spa_data *data;
 	const uint8_t *source;
-	uint32_t id, offset;
+	uint32_t id;
+	uint64_t offset;
 	int res;
 
 	if (io->status != SPA_STATUS_HAVE_DATA)
@@ -576,7 +577,7 @@ static int process_sink(struct impl *self)
 	if (self->format.bytes > data->maxsize - offset ||
 			data->chunk->size < self->format.bytes ||
 			(data->chunk->stride != 0 &&
-			 data->chunk->stride != (int32_t)self->format.stride))
+			 data->chunk->stride != (int64_t)self->format.stride))
 		return -EINVAL;
 	source = SPA_PTROFF(data->data, offset, const uint8_t);
 	res = isio_stream_write(self->stream, source, self->format.bytes);
