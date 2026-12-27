@@ -31,6 +31,10 @@ static void test_element_types(void)
 	spa_assert_se(isio_format_from_element(SPA_ELEMENT_TYPE_U8, 0, width, &format) == -EINVAL);
 	spa_assert_se(isio_format_from_element(SPA_ELEMENT_TYPE_U8, 2, width, &format) == -EINVAL);
 	spa_assert_se(isio_format_from_element(SPA_ELEMENT_TYPE_U8, 2, huge, &format) == -EOVERFLOW);
+	const uint32_t limit[] = { 100000, 100000 }, over[] = { 100000, 100001 };
+	spa_assert_se(isio_format_from_element(SPA_ELEMENT_TYPE_U8, 2, limit, &format) == 0);
+	spa_assert_se(format.bytes == UINT64_C(10000000000));
+	spa_assert_se(isio_format_from_element(SPA_ELEMENT_TYPE_U8, 2, over, &format) == -EOVERFLOW);
 	spa_assert_se(isio_format_from_element(SPA_ELEMENT_TYPE_F64_LE, 2, huge, &format) == -EOVERFLOW);
 	spa_assert_se(isio_format_from_element(SPA_ELEMENT_TYPE_UNKNOWN, 1, width, &format) == -ENOTSUP);
 	for (size_t i = 0; i < SPA_N_ELEMENTS(types); i++) {
@@ -50,6 +54,53 @@ static void test_element_types(void)
 		spa_assert_se(sequence == 1 && memcmp(written, actual, format.bytes) == 0);
 		isio_stream_close(reader);
 		isio_stream_close(writer);
+	}
+}
+
+/* Opt in only with room for a full shared image and one local copy. */
+static void test_wide_roundtrip(uint32_t width)
+{
+	const uint32_t shape[2] = { 1, width };
+	struct isio_format format, opened;
+	struct isio_stream *writer = NULL, *reader = NULL;
+	uint64_t sequence = 0;
+	const char *name = "wide";
+
+	spa_assert_se(isio_format_from_element(SPA_ELEMENT_TYPE_U32_LE,
+			2, shape, &format) == 0);
+	uint32_t *data = malloc(format.bytes);
+	spa_assert_se(data != NULL);
+	spa_assert_se(isio_stream_create(name, &format, &writer) == 0);
+	spa_assert_se(isio_stream_open(name, true, &reader, &opened) == 0);
+	spa_assert_se(opened.bytes == format.bytes && opened.stride == format.stride);
+	for (uint32_t i = 0; i < shape[1]; i++)
+		data[i] = i + 1;
+	spa_assert_se(isio_stream_write(writer, data, format.bytes) == 0);
+	memset(data, 0, format.bytes);
+	spa_assert_se(isio_stream_read(reader, data, format.bytes, &sequence) == 0);
+	isio_stream_close(reader);
+	isio_stream_close(writer);
+	spa_assert_se(sequence == 1);
+	for (uint32_t i = 0; i < shape[1]; i++)
+		spa_assert_se(data[i] == i + 1);
+	free(data);
+}
+
+static void test_wide_format(void)
+{
+	const char *large = getenv("PIPEWIREAO_TEST_LARGE_BUFFERS");
+	struct isio_format format;
+	for (unsigned bit = 31; bit <= 32; bit++) {
+		const uint32_t width = 1u << (bit - 2);
+		for (uint32_t n = width - 1; n <= width + 1; n++) {
+			const uint32_t shape[] = { 1, n };
+			spa_assert_se(isio_format_from_element(SPA_ELEMENT_TYPE_F32_LE,
+					2, shape, &format) == 0);
+			spa_assert_se(format.stride == (int64_t)n * 4);
+			spa_assert_se(format.bytes == (size_t)n * 4);
+			if (large && strcmp(large, "1") == 0)
+				test_wide_roundtrip(n);
+		}
 	}
 }
 
@@ -75,6 +126,7 @@ int main(void)
 	spa_assert_se(mkdtemp(directory) != NULL);
 	spa_assert_se(setenv("MILK_SHM_DIR", directory, 1) == 0);
 	test_element_types();
+	test_wide_format();
 	spa_assert_se(isio_stream_open("", true, &reader, &opened) == -EINVAL);
 	spa_assert_se(isio_stream_open("absent", true, &reader, &opened) == -ENOENT);
 	spa_assert_se(isio_stream_create("", &format, &writer) == -EINVAL);

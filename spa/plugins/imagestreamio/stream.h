@@ -16,7 +16,7 @@ struct isio_format {
 	uint32_t rank;
 	uint32_t shape[2];
 	uint32_t element_size;
-	uint32_t stride;
+	int64_t stride;
 	size_t bytes;
 };
 
