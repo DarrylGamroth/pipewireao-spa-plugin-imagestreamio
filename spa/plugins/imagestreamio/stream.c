@@ -147,8 +147,9 @@ int isio_format_from_element(enum spa_element_type element_type,
 			return -EOVERFLOW;
 		elements *= shape[1];
 	}
-	if (elements > SIZE_MAX / element_size ||
-			shape[rank - 1u] > UINT32_MAX / element_size)
+	/* ImageStreamIO_read_sharedmem_image rejects more than 10^10 elements,
+	 * independent of the number of bytes per element. */
+	if (elements > UINT64_C(10000000000) || elements > PTRDIFF_MAX / element_size)
 		return -EOVERFLOW;
 	*format = (struct isio_format) {
 		.element_type = element_type,
@@ -156,10 +157,10 @@ int isio_format_from_element(enum spa_element_type element_type,
 		.rank = rank,
 		.shape = { shape[0], rank == 2 ? shape[1] : 0 },
 		.element_size = element_size,
-		.stride = shape[rank - 1u] * element_size,
+		.stride = (int64_t)shape[rank - 1u] * element_size,
 		.bytes = elements * element_size,
 	};
-	return format->bytes > INT32_MAX ? -EOVERFLOW : 0;
+	return 0;
 }
 
 static int format_from_image(const IMAGE *image, bool source,

@@ -61,6 +61,16 @@ horizontal dimension as `size[0]`, so a two-dimensional `width` by `height`
 stream maps to ndarray shape `[height, width]` without transposing or
 reordering its bytes. Rank-one arrays retain shape `[length]`.
 
+SDK 5 uses 64-bit byte lengths and strides. Each axis must fit a positive
+SPA Int. The [ImageStreamIO reader used in CI](https://github.com/milk-org/ImageStreamIO/blob/3b366508f79f996fc47c9006b09e074a2e6c9bc9/ImageStreamIO.c#L1843)
+rejects more than 10 billion elements, so the bridge checks that limit before
+creating a stream.
+
+The default tests check layouts around 2 GiB and 4 GiB. For full transfers
+at each boundary and four bytes either side, allow more than 4 GiB in
+`/tmp` and another 4 GiB for the local copy. Run
+`PIPEWIREAO_TEST_LARGE_BUFFERS=1 meson test -C build -t 6 spa-imagestreamio-stream`.
+
 The bridge supports these exact storage mappings:
 
 | ImageStreamIO | SPA ndarray |
